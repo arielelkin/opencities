@@ -1,6 +1,6 @@
 # Sources for Valencia
 
-Everything here was opened on December 28, 2026, and the photos were downloaded on December 29.
+Except where noted, everything here was opened on December 28, 2026, and the photos were downloaded on December 29.
 
 | What | Where |
 | --- | --- |
@@ -12,6 +12,9 @@ Everything here was opened on December 28, 2026, and the photos were downloaded 
 | Height of the Meliá, listed as Hilton Valencia | [Skyscraper Center](https://www.skyscrapercenter.com/city/valencia/buildings) |
 | Heights of Torre Ikon and Torres Llaves de Oro | [idealista](https://www.idealista.com/news/node/817860) |
 | Height of the Palau de les Arts | [Les Arts](https://lesarts.com/en/thebuilding) |
+| Roof heights across Valencia, December 30, 2026 | Obra derivada de [LiDAR-PNOA-cob3 2022-2025](https://centrodedescargas.cnig.es/CentroDescargas/catalogo.do?Serie=LIDA3) CC BY 4.0 scne.es. Valencia NPC02, 2023. Roof heights relative to nearby ground. |
+| Roof heights, checked December 30, 2026 | Obra derivada de [PNOA-LiDAR MDSn Edificaciones](https://pnoa.ign.es/pnoa-lidar/modelo-digital-de-superficie-normalizado), [first coverage](https://pnoa.ign.es/web/portal/pnoa-lidar/primera-cobertura), 2009, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) scne.es. Median interior readings rounded to half meters. |
+| Floor checks, December 30, 2026 | Dirección General del Catastro, [INSPIRE Buildings](https://www.idee.es/csw-inspire-idee/srv/spa/csw?SERVICE=CSW&VERSION=2.0.2&REQUEST=GetRecordById&outputSchema=http://www.isotc211.org/2005/gmd&ElementSetName=full&ID=ES_SDGC_BU), CC BY 4.0. Building parts grouped by floor count and compared to map outlines. |
 | Height of the Àgora | [Calatrava](https://calatrava.com/projects/agora-ciudad-de-las-artes-y-las-ciencias-valencia.html) |
 | Height of the science museum | [Wikipedia](https://en.wikipedia.org/wiki/City_of_Arts_and_Sciences) |
 | Height of the Micalet and its terrace | [Wikipedia](https://en.wikipedia.org/wiki/Miguelete_Tower) and the [city of Valencia](https://www.valencia.es/es/-/infociudad-el-miguelete-catedral-) |
