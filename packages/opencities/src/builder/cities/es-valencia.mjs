@@ -1,8 +1,14 @@
+import { readdirSync } from "node:fs";
 import { inside, METERS, middle } from "../geo.mjs";
 import { unmapped } from "../rio.mjs";
 import { LEVEL, rowOf, solemn, STONE } from "../sections.mjs";
 import { floorsAround, metersOf, SPAIN_FLOORS, spainFloors } from "../spain-floors.mjs";
 import { SPAIN, spainGround } from "../spain.mjs";
+
+// Additional geometry for the offline survey import.
+import { area, boxOf, project, simplify, tidy } from "../geo.mjs";
+import { distance, readGrid } from "../pnoa.mjs";
+import { EMPTY, readTiles } from "../pnoa-laz.mjs";
 
 /** The colors of roofs in the city's `style.json`. */
 const ROOFS = ["#b0755d", "#a86f5a", "#b99480", "#a9a39a", "#bd8a70"];
@@ -82,3 +88,125 @@ export default {
   greenery: { day: "S2A_MSIL2A_20260521T104651_R051_T30SYJ_20260521T192218", cover: "ESA_WorldCover_10m_2021_v200_N39W003", dry: true, source: { name: "Contains modified Copernicus Sentinel data 2026; ESA WorldCover project 2021, contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium", license: "CC BY 4.0", url: "https://esa-worldcover.org/en/data-access", used: "Where the ground is green and trees stand, and where there is farmland" } },
   source: SPAIN_FLOORS,
 };
+
+// The 2023 flight uses one-kilometre tiles in ETRS89 / UTM zone 30N.
+// Filenames give the northwest corner. Elevations are metres above sea level.
+export async function readValenciaTiles(directory) {
+  const files = [];
+  for (const name of readdirSync(directory).sort()) {
+    const match = /^PNOA_2023_VAL_(\d{3})-(\d{4})_H30_NPC02\.laz$/.exec(name);
+    if (match) files.push({ name, west: Number(match[1]) * 1000, north: Number(match[2]) * 1000 });
+  }
+  if (!files.length) throw new Error("No 2023 Valencia NPC02 tiles");
+  return readTiles(directory, files, { minElevation: -20, maxElevation: 200 });
+}
+
+function quantile(a, p) {
+  return a[Math.floor((a.length - 1) * p)];
+}
+
+/** For plain roofs use the median interior roof elevation less the median
+ * nearby ground elevation. Require a consistent street and one main roof. */
+export function localHeight(cell, ring) {
+  const [a, b, c, d] = boxOf(ring);
+  if (!cell(Math.floor((a + c) / 2), Math.floor((b + d) / 2))) return null;
+  const roof = [], ground = [];
+  let interior = 0;
+  for (let x = Math.floor(a) - 12; x < c + 12; x++) for (let y = Math.floor(b) - 12; y < d + 12; y++) {
+    const q = [x + 0.5, y + 0.5], within = inside(q, ring);
+    let dist = Infinity;
+    for (let k = 0; k < ring.length; k++) dist = Math.min(dist, distance(q, ring[k], ring.at(k - 1)));
+    if (within ? dist < 1 : dist > 12) continue;
+    if (within) interior++;
+    const sample = cell(x, y);
+    if (!sample) continue;
+    if (within && sample[0] !== EMPTY) roof.push(sample[0]);
+    if (!within && sample[1] !== EMPTY) ground.push(sample[1]);
+  }
+  if (roof.length < 12 || roof.length < 0.7 * interior || ground.length < 15) return null;
+  roof.sort((x, y) => x - y);
+  ground.sort((x, y) => x - y);
+  if (quantile(roof, 0.9) - quantile(roof, 0.1) > 30 || quantile(ground, 0.9) - quantile(ground, 0.1) > 15) return null;
+  const h = (quantile(roof, 0.5) - quantile(ground, 0.5)) / 10;
+  return h >= 3 && h <= 60 ? Math.round(h * 2) / 2 : null;
+}
+
+/** A typical roof height in metres, or null for sparse, stepped or missing roofs. Ring in the grid's projected CRS. */
+export function roofHeight({ rows, west, north, step }, ring) {
+  const [x0, y0, x1, y1] = boxOf(ring), samples = [];
+  let cells = 0;
+  for (let j = Math.floor((north - y1) / step); j <= Math.floor((north - y0) / step); j++) {
+    for (let i = Math.floor((x0 - west) / step); i <= Math.floor((x1 - west) / step); i++) {
+      const p = [west + (i + 0.5) * step, north - (j + 0.5) * step];
+      if (!inside(p, ring) || ring.some((q, k) => distance(p, q, ring.at(k - 1)) < step / 2)) continue;
+      cells++;
+      const h = rows[j]?.[i];
+      if (h > 0) samples.push(h);
+    }
+  }
+  if (samples.length < 8 || samples.length < 0.85 * cells) return null;
+  samples.sort((a, b) => a - b);
+  const at = (p) => samples[Math.floor((samples.length - 1) * p)];
+  if (at(0.9) - at(0.1) > 3) return null;
+  const h = at(0.5);
+  return h >= 3 && h <= 45 ? Math.round(h * 2) / 2 : null;
+}
+
+/** Allow large changes only when both flights put the roof within 2 m
+ * of the same height. A building's construction year is a lower bound. */
+export function chooseRoof(before, older, recent, start) {
+  const year = start ? Number(/^([0-9]{4})(?:-|$)/.exec(start)?.[1]) : 0;
+  if (!(year < 2023)) return null;
+  if (year >= 2009) older = null;
+  const height = recent ?? older;
+  if (!height || (before !== null && Math.abs(height - before) > 12 && !(recent && older && Math.abs(recent - older) <= 2))) return null;
+  return { height, survey: recent ? 2023 : 2009 };
+}
+
+/** Apply the two surveys only to plain, untagged roofs on the original scene. */
+export async function measureRoofs(place, scene, facts, extract, asc, directory) {
+  const { default: proj4 } = await import("proj4");
+  const { readExtract } = await import("../extract.mjs");
+  const cell = await readValenciaTiles(directory), p = project(place.center);
+  const grid = await readGrid(asc), utm = proj4("EPSG:4326", "+proj=utm +zone=30 +ellps=GRS80 +units=m +no_defs");
+  const [ways] = readExtract(extract, [['way["building"]']], [39.42, -0.42, 39.51, -0.31]);
+  const map = new Map(ways.map((w) => ["w" + w.id, w]));
+  const seen = new Set(), multiple = new Set();
+  for (const id of [...scene.buildings.map((b) => b[0]), ...scene.parts.map((b) => b[9])]) {
+    if (seen.has(id)) multiple.add(id);
+    seen.add(id);
+  }
+
+  // Catastro covers at least 80% of these outlines with a single count of
+  // floors. Its implied height differs by over 4 m and the two flights do
+  // not confirm one another within 2 m. Keep the existing drawing for now.
+  const review = new Set([493771518, 495257682, 495706864, 498882828, 502935262, 692509761, 807759850, 809977111, 810033238, 810285709, 1258371257, 1329988439, 1461428024, 1465668931, 1530188269]);
+  const changes = [], checks = [], differences = [];
+  function measure(row, key, top, start) {
+    const id = row[key], way = map.get(id);
+    if (!way || multiple.has(id) || way.geometry.some((q) => !q)) return;
+    const t = way.tags;
+    if (t.height || t.min_height || t["building:min_level"] || t["building:part"] || t["roof:height"] || t["roof:levels"] || t["roof:shape"] || t.construction || t.demolished || t.historic) return;
+    if (!/^(yes|apartments|house|residential|detached|terrace|commercial|retail|office|warehouse|industrial|school)$/.test(t.building)) return;
+    // Only a whole, plain outline identical to the one in this extract.
+    const ring = tidy(simplify(way.geometry.slice(0, -1).map(p.to), 0.7));
+    if (!ring || area(ring) > 3000 || JSON.stringify(ring.flat()) !== JSON.stringify(row.slice(start))) return;
+    const outline = way.geometry.slice(0, -1).map(({ lon, lat }) => utm.forward([lon, lat]));
+    const older = roofHeight(grid, outline), recent = localHeight(cell, outline);
+    if (recent && older && !t.start_date) differences.push(Math.abs(recent - older));
+    if (t["building:levels"]) {
+      const n = Number(t["building:levels"]), height = chooseRoof(null, older, recent, t.start_date)?.height;
+      if (height && n > 0 && n <= 40) checks.push(Math.abs(height - (3.4 * n + 0.6)));
+      return;
+    }
+    if (facts[id]?.height || review.has(way.id)) return;
+    const before = row[top] / 2, result = chooseRoof(before, older, recent, t.start_date);
+    if (!result) return;
+    changes.push({ id, before, ...result });
+    row[top] = result.height * 2;
+  }
+
+  for (const row of scene.buildings) measure(row, 0, 1, 2);
+  for (const row of scene.parts) if (!row[1] && !row[2] && !row[3]) measure(row, 9, 0, 10);
+  return { changes, checks, differences };
+}

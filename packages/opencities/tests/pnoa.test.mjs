@@ -3,7 +3,8 @@ import { test } from "node:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chooseRoof, readGrid, roofHeight } from "../src/builder/pnoa.mjs";
+import { chooseRoof, localHeight, readValenciaTiles, roofHeight } from "../src/builder/cities/es-valencia.mjs";
+import { readGrid } from "../src/builder/pnoa.mjs";
 
 const ring = [[10, 20], [20, 20], [20, 30], [10, 30]];
 const grid = (values) => ({ west: 10, north: 30, step: 2.5, rows: Array.from({ length: 4 }, (_, j) => values.slice(4 * j, 4 * j + 4)) });
@@ -27,8 +28,7 @@ test("roof heights ignore an isolated chimney and reject gaps, steps and narrow 
   assert.equal(roofHeight(grid(flat), [[11, 20], [14, 20], [14, 30], [11, 30]]), null);
 });
 
-test("the 2023 survey needs a local street and a consistent interior roof", async () => {
-  const { localHeight } = await import("../src/builder/pnoa-laz.mjs");
+test("the 2023 survey needs a local street and a consistent interior roof", () => {
   const empty = -32768;
   const read = (roof, ground) => localHeight((x, y) => [roof(x, y), ground(x, y)], ring);
   assert.equal(read(() => 442, () => 82), 36);
@@ -53,10 +53,13 @@ test("prefer the newer flight and require agreement for large corrections", () =
 });
 
 test("the tile reader rejects an empty selection and a download error page", async (t) => {
-  const { readTiles } = await import("../src/builder/pnoa-laz.mjs");
   const dir = mkdtempSync(join(tmpdir(), "laz-"));
   t.after(() => rmSync(dir, { recursive: true }));
-  await assert.rejects(readTiles(dir), /No 2023 Valencia/);
+  await assert.rejects(readValenciaTiles(dir), /No 2023 Valencia/);
+  for (const name of ["2022_VAL_726-4374_H30_NPC02", "2023_VAL_726-4374_H31_NPC02", "2023_VAL_726-4374_H30_NPC01", "2023_ALI_726-4374_H30_NPC02"]) {
+    writeFileSync(join(dir, `PNOA_${name}.laz`), "unrelated");
+  }
+  await assert.rejects(readValenciaTiles(dir), /No 2023 Valencia/);
   writeFileSync(join(dir, "PNOA_2023_VAL_726-4374_H30_NPC02.laz"), "<html>Download failed</html>");
-  await assert.rejects(readTiles(dir), /Expected a compressed LAS/);
+  await assert.rejects(readValenciaTiles(dir), /Expected a compressed LAS/);
 });
