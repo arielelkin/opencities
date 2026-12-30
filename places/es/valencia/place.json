@@ -291,6 +291,12 @@
       "license": "ODbL-1.0",
       "url": "https://www.openstreetmap.org/way/10153012",
       "used": "Shape of Estació del Nord"
+    },
+    {
+      "name": "Ajuntament de València, Arbratge",
+      "license": "CC BY 4.0",
+      "url": "https://opendata.vlci.valencia.es/es/dataset/arbratge-arbolado",
+      "used": "Tree shapes in Benimaclet from the species in the municipal inventory"
     }
   ],
   "heights": "Not measured by a laser. A few heights are recorded, about two in three buildings follow a height or a count of floors on the map or in the national survey, and the rest are estimated from the buildings around them"

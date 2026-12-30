@@ -1,4 +1,6 @@
 import { inside, METERS, middle } from "../geo.mjs";
+import { getJson, RECENT } from "../net.mjs";
+import { speciesShape } from "../plants.mjs";
 import { unmapped } from "../rio.mjs";
 import { LEVEL, rowOf, solemn, STONE } from "../sections.mjs";
 import { floorsAround, metersOf, SPAIN_FLOORS, spainFloors } from "../spain-floors.mjs";
@@ -75,9 +77,34 @@ async function roofs(buildings, box, { drawn, say }) {
   return { added: 0, houses: pieces.filter((q) => q.floors || metersOf(q.ring) >= 60) };
 }
 
+// Only name trees already on the map. The inventory includes stumps and empty pits.
+// Keep them as unnamed points so a nearby tree cannot lend its species to one.
+const survey = {
+  source: { name: "Ajuntament de València, Arbratge", license: "CC BY 4.0", url: "https://opendata.vlci.valencia.es/es/dataset/arbratge-arbolado", used: "Tree shapes in Benimaclet from the species in the municipal inventory" },
+  async read() {
+    const url = "https://geoportal.valencia.es/server/rest/services/OPENDATA/MedioAmbiente/MapServer/151/query";
+    const list = [];
+    let last = 0;
+    for (;;) {
+      const query = new URLSearchParams({ where: "barrio='141 - BENIMACLET'", outFields: "objectid,nom_botanico,estado_gral", outSR: "4326", orderByFields: "objectid", resultRecordCount: "2000", resultOffset: String(list.length), f: "geojson" });
+      const page = await getJson(url + "?" + query, { maxAge: RECENT });
+      if (!page.features?.length) throw new Error("Missing page of Benimaclet's tree inventory");
+      for (const { properties: t, geometry } of page.features) {
+        const [lon, lat] = geometry?.coordinates ?? [];
+        if (!(t.objectid > last) || !Number.isFinite(lat) || !Number.isFinite(lon)) throw new Error("Invalid or repeated tree in Benimaclet");
+        last = t.objectid;
+        const live = ["Bueno", "Regular", "Malo"].includes(t.estado_gral);
+        // Heights are bands. With no measured height, the survey matcher requires a mutual nearest pair within 3 m.
+        list.push({ lat, lon, shape: live ? speciesShape(t.nom_botanico) : 0 });
+      }
+      if (!page.exceededTransferLimit && !page.properties?.exceededTransferLimit) return list;
+    }
+  },
+};
+
 // Valencia, flat land by the sea. `hilly` keeps the old bed of the Turia, a park some meters below the streets.
 export default {
-  box: [39.39, -0.45, 39.54, -0.28], ground: spainGround, groundSource: SPAIN, hilly: true, calm: true, roofs, typicalRoof,
+  box: [39.39, -0.45, 39.54, -0.28], ground: spainGround, groundSource: SPAIN, hilly: true, calm: true, roofs, typicalRoof, survey,
   // May 21, 2026, in full leaf and without a cloud.
   greenery: { day: "S2A_MSIL2A_20260521T104651_R051_T30SYJ_20260521T192218", cover: "ESA_WorldCover_10m_2021_v200_N39W003", dry: true, source: { name: "Contains modified Copernicus Sentinel data 2026; ESA WorldCover project 2021, contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium", license: "CC BY 4.0", url: "https://esa-worldcover.org/en/data-access", used: "Where the ground is green and trees stand, and where there is farmland" } },
   source: SPAIN_FLOORS,

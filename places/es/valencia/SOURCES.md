@@ -1,11 +1,12 @@
 # Sources for Valencia
 
-Everything here was opened on December 28, 2026, and the photos were downloaded on December 29.
+Except where noted, everything here was opened on December 28, 2026, and the photos were downloaded on December 29.
 
 | What | Where |
 | --- | --- |
 | Buildings, streets, water, parks | [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL |
 | Buildings that OpenStreetMap lacks, and their floors | Instituto Geográfico Nacional, BTN 2024, CC BY 4.0 ign.es, as [Overture's attribution page](https://docs.overturemaps.org/attribution/) says |
+| Tree shapes in Benimaclet | [Ajuntament de València, Arbratge](https://opendata.vlci.valencia.es/es/dataset/arbratge-arbolado), CC BY 4.0, accessed December 30, 2026. Species converted to crown shapes. |
 | Ground | Instituto Geográfico Nacional, PNOA-LiDAR, CC BY 4.0 scne.es, through Mapterhorn |
 | Green ground and farmland | Sentinel-2 of May 21, 2026, and ESA WorldCover 2021 |
 | Height of Torre de Francia | [Skyscraper Center](https://www.skyscrapercenter.com/building/torre-de-francia/4857) |

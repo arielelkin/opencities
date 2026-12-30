@@ -5,6 +5,7 @@
 ```sh
 npm run new -- "Valencia, Spain" --at "39.4640,-0.3640" --reach 4500 --most 44200 --extract valencia.osm.pbf
 for n in cathedral llotja serrans quart nord; do node site/scripts/art/valencia-$n.mjs places/es/valencia; done
+node site/scripts/art/valencia-trees.mjs
 npm run roads -- places/es/valencia --extract valencia.osm.pbf
 npm run trains -- places/es/valencia --extract valencia.osm.pbf
 npm run furniture -- places/es/valencia
@@ -30,6 +31,10 @@ It takes about eight minutes. 4.5 km hold 42,570 buildings, just under the limit
 - **OpenStreetMap lacks one building in eight,** mostly farm sheds, garden villages and halls at the port. The national survey has them, through Overture. They have no map id. About 840 huts under 60 square meters without a count of floors are left out.
 - Nou Mestalla isn't finished, so it stays out. Look again after the summer of 2027.
 - Many farmhouses in the fields carry the names of families. They are in `private`, except those with a public use or an entry in Wikidata.
+
+## Trees in Benimaclet
+
+The city lists 3,552 planting sites in neighborhood 141. Only a tree and a site that are each other's closest match within 3 m share a species. The script keeps existing shapes and gives 416 previously generic trees a shape, including 51 palms. It leaves every position and height alone. The inventory gives height ranges, so these would be poor evidence for moving a treetop or changing its height.
 
 ## Ground and water
 
