@@ -27,3 +27,5 @@ On December 30, 2026 we matched plain, single outlines to [Geofabrik's OpenStree
 The original OpenStreetMap build supplied three recorded heights. The two PNOA sources contribute the other 1,520. The available 2023 tiles cover only the southern part of the map. The northern area, including Meliana, relies on the older grid where applicable. These are survey dates, not a guarantee of current roof height.
 
 For the 13 additional floor estimates, require the older grid to have at least five positive cells covering at least 60% of the outline and a median between 2.7 times the floor count and 3.6 times the count plus 1 m. Round the floor estimate to the nearest half metre. A high or multi-level roof can differ from this proxy.
+
+The [reviewed heights](../../../site/scripts/art/alboraia-heights.json) list OpenStreetMap IDs by source. The two PNOA groups give metres above ground. The Catastro group gives the 13 above-ground floor counts. The extract checksum identifies the input used in [the rebuild](LESSONS.md). The outline checksum covers the original building and part rows sorted by the selected IDs, serialized as a compact JSON array. Both use SHA-256.

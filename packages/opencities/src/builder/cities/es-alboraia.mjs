@@ -4,7 +4,7 @@ import { LEVEL, rowOf, solemn } from "../sections.mjs";
 import { floorsAround, metersOf, SPAIN_FLOORS, spainFloors } from "../spain-floors.mjs";
 import { SPAIN, spainGround } from "../spain.mjs";
 
-// Keep the same clay roofs and floor estimates on both sides of the Valencia border.
+// Keep the same clay roof palette and floor estimation method on both sides of the Valencia border.
 const ROOFS = ["#b0755d", "#a86f5a", "#b99480", "#a9a39a", "#bd8a70"];
 const lineOf = (b) => (b.geometry ?? b.members?.filter((m) => m.role === "outer").flatMap((m) => m.geometry ?? []) ?? []).filter(Boolean).map((q) => [q.lon, q.lat]);
 
