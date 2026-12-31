@@ -59,7 +59,8 @@ uniform sampler2DShadow depthMap;
 uniform sampler2D reflection;
 uniform vec4 albedo;
 uniform vec2 surface,screen;
-uniform bool water,reflecting;
+uniform bool water;
+uniform float reflecting;
 float visibility(float n){
  vec3 s=vec3(L.xy,L.z-(.00012+.00036*(1.-n)));
  vec2 t=.7/vec2(textureSize(depthMap,0));
@@ -87,7 +88,7 @@ void main(){
  if(water){
    vec3 tint=mirrorLevel>1.?pow(albedo.rgb,vec3(.5))*mix(.56,1.08,shadow):mix(vec3(.04,.44,.53),vec3(.18,.77,.81),shadow);
    vec2 wave=.00065*vec2(sin(P.z*4.3+P.x*.66),cos(P.z*2.7-P.x*.9));
-   vec3 image=reflecting?texture(reflection,gl_FragCoord.xy/screen+wave).rgb:sky(refl);
+   vec3 image=reflecting>0.?mix(sky(refl),texture(reflection,gl_FragCoord.xy/screen+wave).rgb,reflecting):sky(refl);
    rgb=mix(tint,image,.29+.47*fres);
  }
  float haze=1.-exp(-max(0.,dist-85.)*.00034);

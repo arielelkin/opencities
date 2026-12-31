@@ -81,7 +81,6 @@ export async function district(url: string, signal: AbortSignal, wake: () => voi
   const bounds=index.tiles.map(t=>new T.Box3(vec(t.min),vec(t.max)));
   const items=new Map<Tile,Component>(), failed=new Set<File>();
   const attempts = new Map<File, number>();
-  let refresh = 0;
   const walk = districtWalk(index, () => items.size === index.tiles.length);
   const sun=new T.Vector3(-.38,.84,.5).normalize(), daylight=new T.Vector3(1,1,1), eye=new T.Vector3(), screen=new T.Vector2();
   const depth=new T.DepthTexture(3072,3072,T.UnsignedIntType);
@@ -95,9 +94,9 @@ export async function district(url: string, signal: AbortSignal, wake: () => voi
   for (const t of index.tiles) for(const w of t.water) if(!pools.has(w.y))pools.set(w.y,new T.WebGLRenderTarget(1,1));
   const clip = new T.Matrix4(), reflected = new T.Matrix4(), flip = new T.Matrix4().makeScale(1,-1,1);
   const frustum = new T.Frustum(), lastView = new T.Matrix4();
-  const mirror={value:1}, reflecting={value:false};
+  const mirror={value:1}, reflecting={value:0};
   const shade={sun:{value:sun},daylight:{value:daylight},eye:{value:eye},screen:{value:screen},depthMap:{value:depth},mirror,reflecting};
-  let active=false, loading=false, dirty=true, lastMirror=0;
+  let active=false, loading=false, dirty=true, mirrorReady=false;
   async function load(tile:Tile,level:File) {
     const response=await fetch(new URL(level.url,base),{signal});
     if(!response.ok||!response.body)throw Error(level.url);
@@ -130,7 +129,6 @@ export async function district(url: string, signal: AbortSignal, wake: () => voi
     scene.add(root); items.set(tile,{root,level,destroy}); dirty=true;
   }
   function drop(){
-    clearTimeout(refresh); refresh = 0;
     attempts.clear(); failed.clear();
     walk.clear();
     for(const t of items.values())t.destroy();
@@ -182,26 +180,29 @@ export async function district(url: string, signal: AbortSignal, wake: () => voi
         scene.overrideMaterial=cast;
         renderer.setRenderTarget(shadow);renderer.render(scene,light);
         scene.overrideMaterial=null;
-        dirty=false;lastMirror=0;
+        dirty=false;mirrorReady=false;
       }
       clip.multiplyMatrices(local.projectionMatrix, local.matrixWorldInverse);
-      reflecting.value=distance<1150;
-      if (reflecting.value && (!lastMirror || (!clip.equals(lastView) && performance.now()-lastMirror>65))) {
+      // Reflections are sampled in screen space. A stale target swims across the
+      // surface on the next camera frame, even when only a few milliseconds old.
+      reflecting.value = 1 - T.MathUtils.smoothstep(distance, 950, 1150);
+      const width = Math.ceil(screen.x / 2), height = Math.ceil(screen.y / 2);
+      const resized = [...pools.values()].some(t => t.width !== width || t.height !== height);
+      if (reflecting.value > 0 && (!mirrorReady || resized || !clip.equals(lastView))) {
         mirror.value=-1;
         renderer.setClearColor(0xa6cde9,1);
         for(const [plane,target] of pools){
           // A normal frustum would drop reflections of objects behind the camera.
           flip.elements[13] = 2*plane;
           frustum.setFromProjectionMatrix(reflected.multiplyMatrices(clip, flip));
-          target.setSize(Math.ceil(screen.x*.5),Math.ceil(screen.y*.5));
+          target.setSize(width, height);
           scene.traverse(o=>{if(o instanceof T.Mesh){o.frustumCulled=false;
             o.visible=!o.userData.water && frustum.intersectsObject(o);
             if(o.visible)o.material.uniforms.mirrorLevel.value=plane}});
           renderer.setRenderTarget(target); renderer.render(scene,local);
         }
-        lastView.copy(clip); lastMirror=performance.now();
-      } else if (reflecting.value && !clip.equals(lastView) && !refresh) {
-        refresh = window.setTimeout(() => { refresh = 0; if (!signal.aborted) wake(); }, 66);
+        lastView.copy(clip);
+        mirrorReady = true;
       }
     }finally{
       mirror.value=1; scene.overrideMaterial=null;
