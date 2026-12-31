@@ -17,7 +17,7 @@ Except where noted, everything here was opened on December 28, 2026, and the pho
 | Roof heights, checked December 30, 2026 | Obra derivada de [PNOA-LiDAR MDSn Edificaciones](https://pnoa.ign.es/pnoa-lidar/modelo-digital-de-superficie-normalizado), [first coverage](https://pnoa.ign.es/web/portal/pnoa-lidar/primera-cobertura), 2009, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) scne.es. Median interior readings rounded to half meters. |
 | Floor checks, December 30, 2026 | Dirección General del Catastro, [INSPIRE Buildings](https://www.idee.es/csw-inspire-idee/srv/spa/csw?SERVICE=CSW&VERSION=2.0.2&REQUEST=GetRecordById&outputSchema=http://www.isotc211.org/2005/gmd&ElementSetName=full&ID=ES_SDGC_BU), CC BY 4.0. Building parts grouped by floor count and compared to map outlines. |
 | Height of the Àgora | [Calatrava](https://calatrava.com/projects/agora-ciudad-de-las-artes-y-las-ciencias-valencia.html) |
-| Height of the science museum | [Wikipedia](https://en.wikipedia.org/wiki/City_of_Arts_and_Sciences) |
+| Height of the science museum | [Ciutat de les Arts i les Ciències](https://cac.es/arquitectura/) gives 54 m. The 2023 PNOA roof returns reach 54.4 m above nearby ground. Checked December 30, 2026 |
 | Height of the Micalet and its terrace | [Wikipedia](https://en.wikipedia.org/wiki/Miguelete_Tower) and the [city of Valencia](https://www.valencia.es/es/-/infociudad-el-miguelete-catedral-) |
 | Train hall of the Estació del Nord | [The city's heritage record](https://www.valencia.es/documents/20142/629631/3.04++ESTACION+DEL+NORTE_firmado.pdf/7352fe48-7254-7e00-2e8d-ae139ade0794) |
 | Shape of the Llotja | [The city's heritage record](https://www.valencia.es/documents/20142/629631/1.16+LONJA+DE+LA+SEDA_firmado.pdf/8a127338-e710-2663-85e2-5cd38dee4e72) |
@@ -41,3 +41,11 @@ These were references for shapes, levels and colors. None is a texture, and noth
 | [Hemispheric, Jan 2007](https://commons.wikimedia.org/wiki/File:Hemispheric_-_Valencia,_Spain_-_Jan_2007.jpg) | Diliff | CC BY 2.5 | The overall form and color of L'Hemisfèric |
 
 The colors of other walls come from general knowledge, not from photos.
+
+## Ciutat de les Arts roof checks
+
+Map outlines © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Obra derivada de [LiDAR-PNOA-cob3](https://centrodedescargas.cnig.es/CentroDescargas/catalogo.do?Serie=LIDA3) and [LiDAR-PNOA-cob2](https://centrodedescargas.cnig.es/CentroDescargas/catalogo.do?Serie=LIDA2), IGN and CNIG, CC BY 4.0 scne.es. The [operator](https://cac.es/arquitectura/) gives a 100 m roof length for L’Hemisfèric and a 54 m building height for the Museu.
+
+The simple sections use the 2023 survey to estimate roof profiles. The 2015 flight provides a comparison. Heights use classified building returns above the median sampled ground in the surrounding box, extended by 8 m and excluding the mapped footprint. The edge of the water and raised walkways can change that local reference. The colors are estimates. No photographs, models or textures were imported.
+
+The contributor’s own campus study supplied alignment checks and color references. The general shape of L’Hemisfèric was checked against [F. J. Sanchis Sampedro, UPV, 2013, pp. 239–249](https://riunet.upv.es/bitstream/10251/31662/1/TESIS%20FJ%20SANCHIS.pdf#page=251). No drawings, text or digital models from the study or thesis are reproduced. The Àgora edit changes color only.

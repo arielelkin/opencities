@@ -11,9 +11,10 @@
   },
   "shapeSources": [
     "https://www.openstreetmap.org/way/37523471",
-    "https://calatrava.com/projects/agora-ciudad-de-las-artes-y-las-ciencias-valencia.html"
+    "https://calatrava.com/projects/agora-ciudad-de-las-artes-y-las-ciencias-valencia.html",
+    "https://cac.es/arquitectura/"
   ],
-  "notes": "Kept very plain on purpose, because the design is recent. One dome on OpenStreetMap's outline. The 70 m is the architect's own figure. The map says 86 m without a source.",
+  "notes": "A single plain dome on the mapped outline. The architect gives 70 m for the fixed roof. The blue ceramic surface and darker lower walls use approximate daylight colors.",
   "sections": [
     {
       "outline": [
@@ -171,8 +172,8 @@
         ]
       ],
       "top": 70,
-      "wall": "#eceae3",
-      "roofColor": "#e4e2da",
+      "wall": "#334067",
+      "roofColor": "#434f83",
       "windows": "none",
       "roof": "dome",
       "roofHeight": 62
