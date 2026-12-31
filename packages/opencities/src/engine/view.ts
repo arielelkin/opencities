@@ -37,10 +37,11 @@ import type { Interior } from "./interior.ts";
 import type { RoomFile } from "./room.ts";
 import type { FurnitureFile } from "./explore/furniture.ts";
 import type { SignFile } from "./explore/street-signs.ts";
+import { type NamedStreet, onSigns } from "./named-streets.ts";
 import type { SmallMap } from "./explore/map.ts";
 import type { wear } from "./explore/vr.ts";
 import { highestOf } from "./hills.ts";
-import { besides, type Neighbor } from "./beside.ts";
+import { addTraveler, besides, type Neighbor } from "./beside.ts";
 
 /** Someone who roams, as others see them: a spot on Earth in degrees, meters above the sea, and which way they face. */
 export type Presence = { lat: number; lon: number; y: number; turn: number; /** Off the ground. */ air: boolean; /** Held up, instead of falling. */ hover: boolean; way: Seen; coat: PaintName };
@@ -301,7 +302,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   if (gone()) { city.dispose(); disposeRenderer(); life.signal.throwIfAborted(); }
   type Held = { rows: Rows; mounted: Mounted; solids?: Solid[]; walls?: Solid[] };
   const held = new Map<string, Held>();
-  let roofVersion=-1, heldVersion = 0, mapVersion = -1, mapSolids: Solid[] = [];
+  let solarVersion = -1, roofVersion=-1, heldVersion = 0, mapVersion = -1, mapSolids: Solid[] = [];
   const residentWalls = (square: Held) => (square.walls ??= solidIn(square.rows, true));
   const mapWalls = () => {
     if (heldVersion !== mapVersion) { mapVersion = heldVersion; mapSolids = Array.from(held.values()).flatMap(residentWalls); }
@@ -356,7 +357,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const home = homeOf(place);
   const next = place.beside?.length ? besides({
     sky: city.pictures.uniforms, clock: city.clock,
-    place: { ...place, beside: place.beside }, low: zeroOf(data.hills, place), renderer, base, rest: breath, gone, wake: () => wake(), eye: () => eyeOf(goal, width, height),
+    place: { ...place, beside: place.beside }, low: zeroOf(data.hills, place), ground: city.ground, renderer, base, rest: breath, gone, wake: () => wake(), eye: () => eyeOf(goal, width, height),
     get: async <T>(url: string) => { const r = await fetch(url, { signal: life.signal, ...(url.endsWith("place.json") && { cache: "no-cache" }) }); if (!r.ok) throw new Error(`${url} could not be loaded (${r.status}).`); return r.json() as Promise<T>; },
     credit: (sources) => credits(sources),
   }) : null;
@@ -368,6 +369,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   renderer.capabilities.getMaxAnisotropy();
   /** The ground of this city, or of the one next to it. */
   const groundAt = (x: number, z: number) => next?.ground(x, z) ?? city.ground(x, z);
+  const seenGround = next?.under;
   const startAt = initialPose ? viewOf(place, initialPose) : home;
   const goal = { ...startAt }, cam = { ...startAt };
   let focusHeight = initialPose?.height;
@@ -810,11 +812,16 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     looking = false;
     closeUp();
   };
+  let detail: Awaited<ReturnType<(typeof import("./district.ts"))["district"]>> | undefined;
   let revealed = false, bare = false;
   let deadline: number | undefined;
   const reveal = () => {
     if (revealed || gone()) return;
     revealed = true;
+    if (place.district) void breath().then(() => { life.signal.throwIfAborted(); return import("./district.ts"); })
+      .then(({ district }) => district(`${files}/district/index.json`, life.signal, wake))
+      .then(layer => { if (!gone()) { detail = layer; wake(); } })
+      .catch(error => { if (!gone()) console.warn("District unavailable", error); });
     clearTimeout(deadline);
     view.style.opacity = "1";
     wake();
@@ -907,6 +914,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     city.settle(settle);
     city.pictures.update(renderer, dt, place.center[0], still, wake);
     city.breathe(city.pictures.uniforms);
+    if (streaming && solarVersion !== heldVersion && city.showSolar((key) => held.has(key))) solarVersion = heldVersion;
     if(streaming && !shadeAfter && roofVersion!==heldVersion){
       roofTiles.length=0
       styled.length = 0;
@@ -925,12 +933,14 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     // Both eyes share one picture, which the cut between two maps can't follow yet, so a headset shows this map alone.
     if (headset) { for (const t of tags) t.node.style.visibility = "hidden"; city.clip(camera.position, city.far.value); city.before(renderer); return renderer.render(city.scene, headset.eyes); }
     city.before(renderer);
+    if (detail) { next?.teach(city.scene); detail.step(renderer, city.scene, camera, 1 - city.sun().much); }
     if (next) {
       const riding = Boolean(person || vehicle?.frame);
       next.look(camera, look, riding ? 2200 : 900 + cam.distance * 2);
       next.step(settle, still ? 0 : dt, !!person);
       next.render(city.scene, camera, look, riding ? 60 : cam.distance, city.far.value, city.scale.value, trafficUrl);
     } else renderer.render(city.scene, camera);
+    detail?.paint(renderer);
     city.finish(renderer);
     flare.draw(camera, city.sun(), dt, still, wake);
     solid(renderer);
@@ -1380,6 +1390,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   if (place.piers) void get<import("./piers.ts").PierFile>("piers.json").then((file) => city.addPiers(file, place.center, breath, prepare)).then(async () => { wake(); if (place.boats) await city.addBoats(await get<import("./boats.ts").BoatFile>("boats.json"), prepare); }).then(wake, () => {});
   // Splash pools too, with the water that moves around people's feet.
   if (place.pools) void get<import("./pools.ts").PoolFile>("pools.json").then((file) => city.addPools(file, (a) => { const [x, y] = flat(a); return [x / 2, -y / 2]; }, still, prepare)).then(wake, () => {});
+  // Solar panels wait for all of the roofs that they lie on.
+  if (place.solar) void Promise.resolve(streaming ? null : coming?.whole).then(() => get<import("./solar-sheets.ts").SolarFile>("solar.json")).then((solar) => city.addSolar(solar, streaming, prepare)).then(() => { solarVersion = -1; wake(); }, () => {});
   if (streaming) window.addEventListener("online", () => {
     // A failed key can be outside current demand but still blocked on the next visit.
     const buildingsRetried = buildingStream?.retry();
@@ -1465,10 +1477,10 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       const found = file?.shops.filter((s) => s.name === name).sort((a, b) => far(a) - far(b))[0];
       return found ? cardOf(found, file!.timeZone) : null;
     },
-    /** Every street with a name, and a spot on each of its stretches. Empty where the map's streets have no names yet. Downloads what `roadFacts` does. */
-    async namedStreets(): Promise<{ name: string; spots: [lat: number, lon: number][] }[]> {
+    /** Every street with a name, and a spot on each of its stretches. A place whose streets have no names yet gives those on its street signs. Downloads what `roadFacts` does, or the signs. */
+    async namedStreets(): Promise<NamedStreet[]> {
       const known = await this.roadFacts(), streets = new Map<string, [number, number][]>(), wide = 111320 * Math.cos((place.center[0] * Math.PI) / 180);
-      if (!known) return [];
+      if (!known) return signs ? onSigns(await signs()) : [];
       const add = (line: number[], name: string | undefined, step: number) => {
         if (!name) return;
         // The middle of the stretch in the middle, so the spot is on the street.
@@ -1618,7 +1630,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         traffic = city.scene.children.find((child): child is THREE.InstancedMesh =>
           child instanceof THREE.InstancedMesh && child.material instanceof THREE.ShaderMaterial && child.material.vertexShader === carVertex);
         coupe.group.visible = coupe.jets.visible = false;
-        city.scene.add(coupe.group, coupe.jets);
+        addTraveler(city.scene, coupe.group, coupe.jets);
         vehicle = state;
         return {
           pose(pose: VehiclePose) {
@@ -1672,7 +1684,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         const own = !at && place.walk && Math.hypot(goal.x - home.x, goal.z - home.z) < 1 ? place.walk : null, start = at ?? own?.at, spot = start && flat(start), way = own?.facing ?? facing;
         select(null);
         const high = stop && approach(stop);
-        const version = wallVersion, next = await explorer({ mappedSidewalks: place.mappedSidewalks, cobbles: place.cobbles, fineGround: !!data.hills?.fine, furniture, fonts: `${base}/../viewer/`, signs, tunnels: data.hills?.tunnels, pits: data.hills?.pits, city, renderer, solids: streaming ? [] : walls(), useOf: (b) => facts[b]?.use, landmarks, prepare, street: streaming ? streetLoading : undefined, cancelled, decks: data.decks ?? [], floors: data.floors, deckPaths: data.deckPaths, green: data.green, roads: data.roads, oneWay: data.oneWay?.roads, walks: data.walks, oneWayDecks: data.oneWay?.decks, ownLines: data.ownLines ?? boxesOf(data.models), reach: place.reach, lie: data, highest: highestOf(data.hills), left: drivesLeft(place.id), urban: place.kind === "city", id: place.id, roadFacts, shops: shopsLoaded(), postboxes: place.postboxes ? (postboxes ??= get<BoxFile | null>("postboxes.json", null).catch(() => null)) : undefined, gardens: place.gardens ? (gardens ??= get<GardenFile | null>("gardens.json", null).catch(() => null)) : undefined, stairs: place.stairs ? (stairs ??= get<StairFile | null>("stairs.json", null).catch(() => null)) : undefined, mosaics: place.mosaics, fences: place.fences ? (fences ??= get<FenceFile | null>("fences.json", null).catch(() => null)) : undefined, region: place.region ?? undefined, spot: (a) => { const [x, y] = flat(a); return [x / 2, -y / 2]; } }, folder, avatar, where && spot ? { x: Math.max(-place.reach, Math.min(place.reach, spot[0] / 2)), z: Math.max(-place.reach, Math.min(place.reach, -spot[1] / 2)), facing: where.facing ?? 0, exact: true, ...(where.y !== undefined && { high: where.y - zeroOf(data.hills, place) }), hold: true, beside: where.facing !== undefined } : high ? { ...high, exact: true } : spot ? { x: spot[0] / 2, z: -spot[1] / 2, facing: (-way * Math.PI) / 180, exact: Boolean(own), rise: own?.rise } : { x: goal.x, z: goal.z, facing: goal.angle });
+        const version = wallVersion, next = await explorer({ under: seenGround, districtFloor: place.district ? (x, y, z) => detail?.floor(x, y, z) : undefined, mappedSidewalks: place.mappedSidewalks, cobbles: place.cobbles, fineGround: !!data.hills?.fine, furniture, wildlife: data, fonts: `${base}/../viewer/`, signs, tunnels: data.hills?.tunnels, pits: data.hills?.pits, city, renderer, solids: streaming ? [] : walls(), useOf: (b) => facts[b]?.use, landmarks, prepare, street: streaming ? streetLoading : undefined, cancelled, decks: data.decks ?? [], floors: data.floors, deckPaths: data.deckPaths, green: data.green, roads: data.roads, oneWay: data.oneWay?.roads, walks: data.walks, oneWayDecks: data.oneWay?.decks, ownLines: data.ownLines ?? boxesOf(data.models), reach: place.reach, lie: data, highest: highestOf(data.hills), left: drivesLeft(place.id), urban: place.kind === "city", id: place.id, roadFacts, shops: shopsLoaded(), postboxes: place.postboxes ? (postboxes ??= get<BoxFile | null>("postboxes.json", null).catch(() => null)) : undefined, gardens: place.gardens ? (gardens ??= get<GardenFile | null>("gardens.json", null).catch(() => null)) : undefined, stairs: place.stairs ? (stairs ??= get<StairFile | null>("stairs.json", null).catch(() => null)) : undefined, mosaics: place.mosaics, fences: place.fences ? (fences ??= get<FenceFile | null>("fences.json", null).catch(() => null)) : undefined, region: place.region ?? undefined, spot: (a) => { const [x, y] = flat(a); return [x / 2, -y / 2]; } }, folder, avatar, where && spot ? { x: Math.max(-place.reach, Math.min(place.reach, spot[0] / 2)), z: Math.max(-place.reach, Math.min(place.reach, -spot[1] / 2)), facing: where.facing ?? 0, exact: true, ...(where.y !== undefined && { high: where.y - zeroOf(data.hills, place) }), hold: true, beside: where.facing !== undefined } : high ? { ...high, exact: true } : spot ? { x: spot[0] / 2, z: -spot[1] / 2, facing: (-way * Math.PI) / 180, exact: Boolean(own), rise: own?.rise } : { x: goal.x, z: goal.z, facing: goal.angle });
         if (cancelled()) { next?.leave(); return null; }
         if (!next) return null;
         person = next;
