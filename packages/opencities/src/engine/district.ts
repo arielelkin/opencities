@@ -10,6 +10,17 @@ type Index = { tiles: Tile[]; origin: number[]; linear: number[]; rings: number[
 type Component = { root: T.Group; level: File; destroy: () => void };
 const vec = (a: number[]) => new T.Vector3(a[0], a[1], a[2]);
 
+/** The renderer and walking surface change together. A stereo view currently
+ * uses the base map until the next complete, mono camera pass. */
+export function districtVisibility() {
+  const uniform = { value: 0 };
+  return {
+    uniform,
+    visible: () => uniform.value === 1,
+    suspend: () => { uniform.value = 0; },
+  };
+}
+
 /** Use a single ownership map for terrain and structures. Keep the underlying records for picking and navigation. */
 function footprint(rings: number[][][]) {
   const box = new T.Box2();
@@ -25,10 +36,12 @@ function footprint(rings: number[][][]) {
   }
   const map = new T.CanvasTexture(canvas);
   map.flipY = false; map.generateMipmaps = false; map.minFilter = T.LinearFilter;
+  const visibility = districtVisibility();
   const u = { districtMap: {value:map}, districtRect:{value:new T.Vector4(box.min.x,box.min.y,size.x,size.y)},
-    districtView:{value:new T.Matrix4()}, districtSize:{value:new T.Vector2()}, districtOn:{value:0} };
+    districtView:{value:new T.Matrix4()}, districtSize:{value:new T.Vector2()}, districtOn:visibility.uniform };
   const seen = new WeakSet<T.Material>();
   return {
+    ...visibility,
     destroy(){ map.dispose(); },
     update(scene: T.Scene, camera: T.Camera, renderer: T.WebGLRenderer, show: boolean, preparing: boolean) {
       u.districtOn.value = +show;
@@ -81,7 +94,7 @@ export async function district(url: string, signal: AbortSignal, wake: () => voi
   const bounds=index.tiles.map(t=>new T.Box3(vec(t.min),vec(t.max)));
   const items=new Map<Tile,Component>(), failed=new Set<File>();
   const attempts = new Map<File, number>();
-  const walk = districtWalk(index, () => items.size === index.tiles.length);
+  const walk = districtWalk(index, mask.visible);
   const sun=new T.Vector3(-.38,.84,.5).normalize(), daylight=new T.Vector3(1,1,1), eye=new T.Vector3(), screen=new T.Vector2();
   const depth=new T.DepthTexture(3072,3072,T.UnsignedIntType);
   depth.compareFunction=T.LessEqualCompare;
@@ -211,9 +224,9 @@ export async function district(url: string, signal: AbortSignal, wake: () => voi
     }
   }
   function paint(renderer:T.WebGLRenderer){
-    if(!active||items.size!==index.tiles.length)return;
+    if(!mask.visible())return;
     const auto=renderer.autoClear;
     try{renderer.autoClear=false;renderer.render(scene,local)}finally{renderer.autoClear=auto}
   }
-  return {step,paint,floor:walk.floor};
+  return {step,paint,floor:walk.floor,suspend:mask.suspend};
 }

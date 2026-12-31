@@ -1717,6 +1717,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         const { wear: put } = await import("./explore/vr.ts"), made = await put({ session, renderer, scene: city.scene, camera, person: who, help });
         // They left the street, or took it off, while it was getting ready.
         if (person !== who || worn !== session || gone()) { made.remove(); await session.end().catch(() => {}); return false; }
+        detail?.suspend();
         headset = made;
         before = performance.now();
         renderer.xr.setAnimationLoop(() => { if (person && headset) draw(performance.now()); });
